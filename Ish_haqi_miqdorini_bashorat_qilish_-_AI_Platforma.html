@@ -1,0 +1,1728 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ish haqi miqdorini bashorat qilish (Salary Prediction) - AI Tizimi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        bank: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            800: '#0c4a6e',
+                            900: '#082f49',
+                        },
+                        emerald: {
+                            50: '#ecfdf5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-bank-500 selection:text-white">
+
+    <!-- Bildirishnoma (Toast / Message Box) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Yuqori Navigatsiya Paneli -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Brend va Sarlavha -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-bank-700 to-emerald-600 flex items-center justify-center text-white shadow-md">
+                        <i class="ph-bold ph-chart-line-up text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-900 text-base sm:text-lg tracking-tight">FinAI HR Analytics</span>
+                            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-bank-50 text-bank-700 border border-bank-100">25-mavzu</span>
+                        </div>
+                        <p class="text-xs text-slate-500 hidden sm:block">Ish haqi miqdorini bashorat qilish (Random Forest Regressor)</p>
+                    </div>
+                </div>
+
+                <!-- Valyuta va Status indikatori -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="hidden md:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium">
+                        <span class="w-2 h-2 rounded-full bg-amber-500" id="modelStatusDot"></span>
+                        <span id="modelStatusText" class="text-slate-600">Model o'qitilmagan</span>
+                    </div>
+                    <select id="currencySelect" onchange="handleCurrencyChange()" class="bg-slate-50 border border-slate-300 text-slate-700 text-xs sm:text-sm rounded-xl focus:ring-bank-500 focus:border-bank-500 block p-2 font-medium cursor-pointer">
+                        <option value="UZS">UZS (So'm)</option>
+                        <option value="USD">USD ($)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Bo'limlar menyusi (Gorizontal skroll mobil uchun) -->
+            <nav class="flex space-x-1 sm:space-x-2 overflow-x-auto py-2 no-scrollbar border-t border-slate-100" aria-label="Bo'limlar">
+                <button onclick="switchTab('home')" data-tab="home" class="tab-btn active whitespace-nowrap px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all bg-bank-700 text-white shadow-sm">
+                    <i class="ph ph-house text-base"></i> 1. Bosh sahifa
+                </button>
+                <button onclick="switchTab('data')" data-tab="data" class="tab-btn whitespace-nowrap px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                    <i class="ph ph-database text-base"></i> 2. Ma'lumotlar
+                </button>
+                <button onclick="switchTab('prep')" data-tab="prep" class="tab-btn whitespace-nowrap px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                    <i class="ph ph-sliders text-base"></i> 3. Tayyorlash
+                </button>
+                <button onclick="switchTab('train')" data-tab="train" class="tab-btn whitespace-nowrap px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                    <i class="ph ph-brain text-base"></i> 4. O'qitish (ML)
+                </button>
+                <button onclick="switchTab('predict')" data-tab="predict" class="tab-btn whitespace-nowrap px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                    <i class="ph ph-magic-wand text-base"></i> 5. Bashorat
+                </button>
+                <button onclick="switchTab('eval')" data-tab="eval" class="tab-btn whitespace-nowrap px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                    <i class="ph ph-chart-bar text-base"></i> 6. Grafiklar
+                </button>
+                <button onclick="switchTab('explain')" data-tab="explain" class="tab-btn whitespace-nowrap px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                    <i class="ph ph-lightbulb text-base"></i> 7. Tushuntirish
+                </button>
+                <button onclick="switchTab('report')" data-tab="report" class="tab-btn whitespace-nowrap px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                    <i class="ph ph-file-csv text-base"></i> 8. Hisobot
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Asosiy Kontent Konteyneri -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- ========================================================= -->
+        <!-- 1. BOSH SAHIFA                                            -->
+        <!-- ========================================================= -->
+        <section id="tab-home" class="tab-section space-y-6">
+            <!-- Hero Banner -->
+            <div class="bg-gradient-to-r from-bank-900 via-bank-800 to-emerald-800 rounded-3xl p-6 sm:p-10 text-white shadow-xl relative overflow-hidden">
+                <div class="relative z-10 max-w-3xl space-y-4">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-xs font-medium text-emerald-200">
+                        <i class="ph-fill ph-sparkle"></i> Bank va Iqtisodiyot Sohasi Uchun Sun'iy Intellekt
+                    </div>
+                    <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                        Ish haqi miqdorini bashorat qilish (Salary Prediction)
+                    </h1>
+                    <p class="text-slate-200 text-sm sm:text-base leading-relaxed">
+                        Ushbu interaktiv web-ilova moliya, bank va iqtisodiyot sektorlarida kadrlar byudjetini rejalashtirish, mehnat bozoridagi adolatli ish haqi stavkalarini aniqlash hamda nomzodlarning malakasiga mos maoshni <strong>Random Forest Regressor</strong> mashinali o'qitish algoritmi yordamida bashorat qilish uchun yaratilgan.
+                    </p>
+                    <div class="pt-2 flex flex-wrap gap-3">
+                        <button onclick="switchTab('data')" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-lg transition flex items-center gap-2">
+                            <i class="ph-bold ph-play"></i> Ishni boshlash (Ma'lumotlar)
+                        </button>
+                        <button onclick="quickDemoRun()" class="px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm backdrop-blur-sm border border-white/20 transition flex items-center gap-2">
+                            <i class="ph-bold ph-lightning"></i> Tezkor Demo (Avto-o'qitish)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Muhim Ogohlantirish / Eslatma -->
+            <div class="bg-amber-50 border-l-4 border-amber-500 rounded-2xl p-5 shadow-sm flex items-start gap-4">
+                <div class="p-2.5 bg-amber-100 rounded-xl text-amber-700 shrink-0">
+                    <i class="ph-bold ph-warning-circle text-2xl"></i>
+                </div>
+                <div class="space-y-1">
+                    <h3 class="font-bold text-amber-900 text-sm sm:text-base">Muhim eslatma (O'quv va Simulyatsion Maqsad)</h3>
+                    <p class="text-amber-800 text-xs sm:text-sm leading-relaxed">
+                        Tizimdagi birlamchi namunaviy ma'lumotlar to'plami <strong>sun'iy (sintetik)</strong> tarzda mehnat bozori qonuniyatlari asosida generatsiya qilingan. Olingan barcha bashorat natijalari va statistik ko'rsatkichlar <strong>o'quv, tahliliy va simulyatsion baho</strong> sifatida taqdim etiladi hamda rasmiy moliyaviy-huquqiy hujjat hisoblanmaydi.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Loyiha maqsadi, vazifalari va ishlash tartibi -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-bank-50 text-bank-700 flex items-center justify-center">
+                        <i class="ph-bold ph-target text-2xl"></i>
+                    </div>
+                    <h3 class="font-bold text-slate-900 text-lg">Loyiha Maqsadi</h3>
+                    <p class="text-slate-600 text-sm leading-relaxed">
+                        Bank va korporativ tuzilmalarda xodimlarning lavozimi, ish tajribasi, ta'lim darajasi va hududiy joylashuviga ko'ra optimal oylik ish haqi diapazonini ob'ektiv AI modeli orqali aniqlash.
+                    </p>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i class="ph-bold ph-list-checks text-2xl"></i>
+                    </div>
+                    <h3 class="font-bold text-slate-900 text-lg">Asosiy Vazifalar</h3>
+                    <ul class="text-slate-600 text-sm space-y-1.5 list-disc list-inside">
+                        <li>Ma'lumotlarni tozalash (Imputation) va kodlash</li>
+                        <li>Brauzerda real Random Forest daraxtlarini qurish</li>
+                        <li>MAE, RMSE va R² metrikalari bilan aniqlikni baholash</li>
+                        <li>Har bir omilning ish haqiga ta'sirini tushuntirish</li>
+                    </ul>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                        <i class="ph-bold ph-flow-arrow text-2xl"></i>
+                    </div>
+                    <h3 class="font-bold text-slate-900 text-lg">Ishlash Tartibi</h3>
+                    <ol class="text-slate-600 text-sm space-y-1.5 list-decimal list-inside">
+                        <li><strong>Ma'lumotlar:</strong> CSV yuklang yoki generatsiya qiling</li>
+                        <li><strong>Tayyorlash:</strong> Bo'shliqlarni to'ldiring va kodlang</li>
+                        <li><strong>O'qitish:</strong> Random Forest modelini ishga tushiring</li>
+                        <li><strong>Bashorat:</strong> Yangi xodim maoshini hisoblang</li>
+                    </ol>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 2. MA'LUMOTLAR BO'LIMI                                    -->
+        <!-- ========================================================= -->
+        <section id="tab-data" class="tab-section hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">2. Mehnat Bozori Ma'lumotlari</h2>
+                        <p class="text-sm text-slate-500">Sintetik ma'lumotlar to'plamini yarating yoki o'zingizning CSV faylingizni yuklang.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="flex items-center gap-2 bg-slate-100 px-3 py-2 rounded-xl border border-slate-200">
+                            <label for="sampleSizeInput" class="text-xs font-medium text-slate-600">Qatorlar soni:</label>
+                            <input type="number" id="sampleSizeInput" value="180" min="30" max="1000" class="w-16 bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800">
+                        </div>
+                        <button onclick="generateSyntheticDataset()" class="px-4 py-2.5 rounded-xl bg-bank-700 hover:bg-bank-800 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+                            <i class="ph-bold ph-arrows-clockwise"></i> Sintetik CSV yaratish
+                        </button>
+                        <label class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                            <i class="ph-bold ph-upload-simple"></i> CSV yuklash
+                            <input type="file" id="csvFileInput" accept=".csv" onchange="handleCSVUpload(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Dataset Statistik Kartochkalari -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <span class="text-xs text-slate-500 font-medium">Jami yozuvlar soni</span>
+                        <p id="statTotalRows" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <span class="text-xs text-slate-500 font-medium">Ustunlar soni</span>
+                        <p id="statTotalCols" class="text-2xl font-extrabold text-bank-700 mt-1">5</p>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <span class="text-xs text-slate-500 font-medium">Bo'sh (Missing) qiymatlar</span>
+                        <p id="statMissingCount" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <span class="text-xs text-slate-500 font-medium">O'rtacha ish haqi</span>
+                        <p id="statAvgSalary" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-1">-</p>
+                    </div>
+                </div>
+
+                <!-- Ustunlar strukturasi -->
+                <div>
+                    <h3 class="text-sm font-bold text-slate-700 mb-2">Ustun nomlari va ma'lumot turlari (Schema):</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-100">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-blue-900">Position (Lavozim)</span>
+                                <span class="px-2 py-0.5 bg-blue-200/70 text-blue-800 rounded text-[10px] font-semibold">Kategorik</span>
+                            </div>
+                            <p class="text-[11px] text-blue-700 mt-1">Junior, Middle, Senior, Lead, Analyst, Manager</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-emerald-900">Experience (Tajriba)</span>
+                                <span class="px-2 py-0.5 bg-emerald-200/70 text-emerald-800 rounded text-[10px] font-semibold">Sonli (Float)</span>
+                            </div>
+                            <p class="text-[11px] text-emerald-700 mt-1">Ish staji yillarda (0 – 20 yil)</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-purple-50/70 border border-purple-100">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-purple-900">Education (Ta'lim)</span>
+                                <span class="px-2 py-0.5 bg-purple-200/70 text-purple-800 rounded text-[10px] font-semibold">Kategorik</span>
+                            </div>
+                            <p class="text-[11px] text-purple-700 mt-1">O'rta maxsus, Bakalavr, Magistr, PhD</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-100">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-amber-900">Region (Hudud)</span>
+                                <span class="px-2 py-0.5 bg-amber-200/70 text-amber-800 rounded text-[10px] font-semibold">Kategorik</span>
+                            </div>
+                            <p class="text-[11px] text-amber-700 mt-1">Toshkent, Samarqand, Buxoro, Farg'ona, Boshqa</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-100">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-rose-900">Salary (Ish haqi)</span>
+                                <span class="px-2 py-0.5 bg-rose-200/70 text-rose-800 rounded text-[10px] font-semibold">Maqsadli (Target)</span>
+                            </div>
+                            <p class="text-[11px] text-rose-700 mt-1">Oylik ish haqi miqdori (UZS / USD)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ma'lumotlar jadvali -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-100 text-slate-700 font-semibold text-xs uppercase">
+                            <tr>
+                                <th class="px-4 py-3 text-left">#</th>
+                                <th class="px-4 py-3 text-left">Lavozim (Position)</th>
+                                <th class="px-4 py-3 text-left">Tajriba (Yil)</th>
+                                <th class="px-4 py-3 text-left">Ta'lim (Education)</th>
+                                <th class="px-4 py-3 text-left">Hudud (Region)</th>
+                                <th class="px-4 py-3 text-right">Ish haqi (Salary)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rawDataTableBody" class="divide-y divide-slate-100 bg-white text-slate-700">
+                            <!-- JS orqali to'ldiriladi -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="flex justify-between items-center text-xs text-slate-500">
+                    <span id="tableShowingInfo">Dastlabki 15 ta yozuv ko'rsatilmoqda</span>
+                    <button onclick="switchTab('prep')" class="text-bank-700 font-bold hover:underline flex items-center gap-1">
+                        Keyingi bosqich: Ma'lumotlarni tayyorlash <i class="ph-bold ph-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 3. MA'LUMOTLARNI TAYYORLASH                                -->
+        <!-- ========================================================= -->
+        <section id="tab-prep" class="tab-section hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">3. Ma'lumotlarni Oldindan Tayyorlash (Preprocessing)</h2>
+                    <p class="text-sm text-slate-500">Mashinali o'qitish algoritmi raqamli matritsalar bilan ishlashi uchun ma'lumotlarni tozalang, kodlang va masshtablang.</p>
+                </div>
+
+                <!-- 3 ta Preprocessing Bosqichi -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <!-- 1. Imputation -->
+                    <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between space-y-4">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">1-qadam</span>
+                                <span id="badgeImpute" class="text-xs font-semibold text-slate-400">Kutilmoqda</span>
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-base">Bo'sh qiymatlarni to'ldirish</h3>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                Sonli ustunlardagi (Tajriba, Ish haqi) bo'shliqlarni <strong>mediana</strong> bilan, kategorik ustunlarni esa <strong>moda</strong> (eng ko'p uchraydigan qiymat) bilan to'ldiradi.
+                            </p>
+                        </div>
+                        <button onclick="runImputation()" class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-bandaids"></i> Bo'shliqlarni to'ldirish
+                        </button>
+                    </div>
+
+                    <!-- 2. Encoding -->
+                    <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between space-y-4">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-bold">2-qadam</span>
+                                <span id="badgeEncode" class="text-xs font-semibold text-slate-400">Kutilmoqda</span>
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-base">Kategorik ustunlarni kodlash</h3>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                <strong>Lavozim</strong> va <strong>Ta'lim</strong> darajalarini tartibli (Ordinal/Label) raqamlarga, <strong>Hudud</strong> ustunini esa One-Hot vektorlariga o'tkazadi.
+                            </p>
+                        </div>
+                        <button onclick="runEncoding()" class="w-full py-2.5 px-4 rounded-xl bg-bank-700 hover:bg-bank-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-binary"></i> Kodlashni bajarish
+                        </button>
+                    </div>
+
+                    <!-- 3. Scaling -->
+                    <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between space-y-4">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">3-qadam</span>
+                                <span id="badgeScale" class="text-xs font-semibold text-slate-400">Kutilmoqda</span>
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-base">Belgilarni masshtablash</h3>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                Sonli belgilarni <strong>Min-Max Normalizatsiya [0, 1]</strong> oralig'iga keltiradi. Bu chiziqli regressiya va masofaviy algoritmlar barqarorligini oshiradi.
+                            </p>
+                        </div>
+                        <button onclick="runScaling()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-arrows-out-line-horizontal"></i> Masshtablash (Scaling)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tayyorlangan matritsa ko'rinishi -->
+                <div class="space-y-3 pt-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-slate-800">O'zgartirilgan (Raqamli) Xususiyatlar Matritsasi (Namuna):</h3>
+                        <button onclick="runAllPreprocessing()" class="text-xs font-bold text-bank-700 hover:underline">Barchasini avtomatik bajarish &rarr;</button>
+                    </div>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="min-w-full divide-y divide-slate-200 text-xs">
+                            <thead id="processedTableHead" class="bg-slate-100 text-slate-700 font-semibold">
+                                <tr>
+                                    <th class="px-3 py-2.5 text-left">Holat</th>
+                                </tr>
+                            </thead>
+                            <tbody id="processedTableBody" class="divide-y divide-slate-100 bg-white text-slate-700">
+                                <tr>
+                                    <td class="px-4 py-6 text-center text-slate-400">Ma'lumotlarni tayyorlash tugmalarini bosing...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 4. MASHINALI O'QITISH (ML TRAINING)                       -->
+        <!-- ========================================================= -->
+        <section id="tab-train" class="tab-section hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div class="border-b border-slate-100 pb-4">
+                    <h2 class="text-xl font-bold text-slate-900">4. Mashinali O'qitish: Random Forest Regressor</h2>
+                    <p class="text-sm text-slate-500">Brauzer ichida haqiqiy CART qaror daraxtlari ansambli (Bootstrap Aggregating) va taqqoslash uchun Linear Regression o'qitiladi.</p>
+                </div>
+
+                <!-- Giperparametrlar -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Daraxtlar soni (n_estimators)</label>
+                        <input type="number" id="rfTreesInput" value="25" min="5" max="80" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800">
+                        <span class="text-[11px] text-slate-500">Tavsiya: 15 – 50 ta daraxt</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Maksimal chuqurlik (max_depth)</label>
+                        <input type="number" id="rfDepthInput" value="6" min="2" max="12" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800">
+                        <span class="text-[11px] text-slate-500">Overfittingni oldini olish uchun</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Train / Test nisbati</label>
+                        <select id="trainSplitSelect" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800">
+                            <option value="0.8">80% O'qitish / 20% Test</option>
+                            <option value="0.75">75% O'qitish / 25% Test</option>
+                            <option value="0.7">70% O'qitish / 30% Test</option>
+                        </select>
+                        <span class="text-[11px] text-slate-500">Ma'lumotlarni tasodifiy ajratish</span>
+                    </div>
+                    <div class="flex items-end">
+                        <button id="trainModelBtn" onclick="trainModels()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-bank-700 to-emerald-600 hover:from-bank-800 hover:to-emerald-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-cpu"></i> Modelni o'qitish
+                        </button>
+                    </div>
+                </div>
+
+                <!-- O'qitish jarayoni va natijalar -->
+                <div id="trainingResultBox" class="hidden space-y-5">
+                    <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+                                <i class="ph-bold ph-check text-xl"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-emerald-900 text-sm">Modellar muvaffaqiyatli o'qitildi!</h4>
+                                <p id="trainSummaryText" class="text-xs text-emerald-700">Train: 144 ta | Test: 36 ta | Hisoblash vaqti: 18 ms</p>
+                            </div>
+                        </div>
+                        <button onclick="switchTab('predict')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+                            Bashorat bo'limiga o'tish &rarr;
+                        </button>
+                    </div>
+
+                    <!-- Taqqoslash Jadvali: Random Forest vs Linear Regression -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="p-5 rounded-2xl border-2 border-bank-600 bg-bank-50/30 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold text-bank-900 text-base">Random Forest Regressor</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-bank-600 text-white text-xs font-bold">Asosiy Model</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 pt-2">
+                                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                                    <span class="text-[11px] text-slate-500 block">R² Aniqlik</span>
+                                    <span id="rfR2Display" class="text-lg font-extrabold text-emerald-600">-</span>
+                                </div>
+                                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                                    <span class="text-[11px] text-slate-500 block">MAE Xatolik</span>
+                                    <span id="rfMaeDisplay" class="text-sm font-bold text-slate-800">-</span>
+                                </div>
+                                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                                    <span class="text-[11px] text-slate-500 block">RMSE Xatolik</span>
+                                    <span id="rfRmseDisplay" class="text-sm font-bold text-slate-800">-</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-slate-800 text-base">Linear Regression (Taqqoslash)</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-xs font-semibold">Bazaviy (Baseline)</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 pt-2">
+                                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                                    <span class="text-[11px] text-slate-500 block">R² Aniqlik</span>
+                                    <span id="lrR2Display" class="text-lg font-extrabold text-bank-700">-</span>
+                                </div>
+                                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                                    <span class="text-[11px] text-slate-500 block">MAE Xatolik</span>
+                                    <span id="lrMaeDisplay" class="text-sm font-bold text-slate-800">-</span>
+                                </div>
+                                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                                    <span class="text-[11px] text-slate-500 block">RMSE Xatolik</span>
+                                    <span id="lrRmseDisplay" class="text-sm font-bold text-slate-800">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 5. BASHORAT (PREDICTION)                                  -->
+        <!-- ========================================================= -->
+        <section id="tab-predict" class="tab-section hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Kiritish formasi -->
+                <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">5. Yangi Xodim Ish Haqini Bashorat Qilish</h2>
+                        <p class="text-sm text-slate-500">Nomzod yoki xodim parametrlarini kiriting va sun'iy intellekt bahosini oling.</p>
+                    </div>
+
+                    <form id="predictionForm" onsubmit="handlePredictSubmit(event)" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Lavozim (Position)</label>
+                                <select id="predPosition" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:ring-bank-500 focus:border-bank-500">
+                                    <option value="Junior">Junior (Boshlang'ich mutaxassis)</option>
+                                    <option value="Analyst">Analyst (Moliyaviy/Data tahlilchi)</option>
+                                    <option value="Middle" selected>Middle (O'rta darajali mutaxassis)</option>
+                                    <option value="Senior">Senior (Katta mutaxassis)</option>
+                                    <option value="Lead">Lead (Jamoa yetakchisi)</option>
+                                    <option value="Manager">Manager (Bo'lim boshlig'i)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Ish tajribasi (Yil)</label>
+                                <input type="number" id="predExperience" value="4" min="0" max="40" step="0.5" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:ring-bank-500 focus:border-bank-500">
+                                <p id="expErrorMsg" class="text-xs text-rose-600 mt-1 hidden">Tajriba 0 dan 40 yilgacha bo'lishi kerak!</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Ta'lim darajasi (Education)</label>
+                                <select id="predEducation" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:ring-bank-500 focus:border-bank-500">
+                                    <option value="O'rta maxsus">O'rta maxsus (Kollej/Litsey)</option>
+                                    <option value="Bakalavr" selected>Bakalavr (Oliy ma'lumot)</option>
+                                    <option value="Magistr">Magistr (Master's degree)</option>
+                                    <option value="PhD">PhD / Fan nomzodi</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Hudud (Region)</label>
+                                <select id="predRegion" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:ring-bank-500 focus:border-bank-500">
+                                    <option value="Toshkent" selected>Toshkent shahri</option>
+                                    <option value="Samarqand">Samarqand viloyati</option>
+                                    <option value="Buxoro">Buxoro viloyati</option>
+                                    <option value="Farg'ona">Farg'ona viloyati</option>
+                                    <option value="Boshqa hududlar">Boshqa hududlar</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="pt-2">
+                            <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-bank-700 to-emerald-600 hover:from-bank-800 hover:to-emerald-700 text-white font-bold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2">
+                                <i class="ph-bold ph-calculator text-lg"></i> Ish haqini hisoblash
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Natija Kartochkasi -->
+                <div class="lg:col-span-5 bg-gradient-to-br from-slate-900 to-bank-900 text-white p-6 rounded-2xl shadow-xl flex flex-col justify-between space-y-6">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs uppercase tracking-wider text-emerald-400 font-bold">AI Bashorat Natijasi</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-xs text-slate-300">Random Forest</span>
+                        </div>
+                        <h3 class="text-sm text-slate-300">Kutilayotgan oylik ish haqi miqdori:</h3>
+                        <div class="py-3">
+                            <p id="predictedSalaryMain" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">---</p>
+                            <p id="predictedSalarySecondary" class="text-sm text-emerald-300 mt-1 font-medium">Hisoblash uchun tugmani bosing</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white/10 rounded-xl p-4 space-y-2.5 backdrop-blur-sm border border-white/10">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300">Ishonchlilik diapazoni (±MAE):</span>
+                            <span id="predictedRange" class="font-bold text-white">-</span>
+                        </div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300">Linear Regression bahosi:</span>
+                            <span id="predictedLrCompare" class="font-semibold text-amber-300">-</span>
+                        </div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300">Bozor o'rtachasiga nisbatan:</span>
+                            <span id="predictedMarketDiff" class="font-bold text-emerald-400">-</span>
+                        </div>
+                    </div>
+
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        * Eslatma: Natija o'qitilgan qaror daraxtlari ansamblining o'rtacha qiymati asosida hisoblandi va hisobotlar jadvaliga avtomatik qo'shildi.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 6. BAHOLASH VA GRAFIKLAR                                  -->
+        <!-- ========================================================= -->
+        <section id="tab-eval" class="tab-section hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">6. Model Aniqligini Baholash va Vizualizatsiya</h2>
+                    <p class="text-sm text-slate-500">Test to'plami (20%) bo'yicha hisoblangan xatolik metrikalari va grafik tahlillar.</p>
+                </div>
+
+                <!-- Metrikalar -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="p-5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-emerald-800 uppercase">R² (Determinatsiya koeffitsienti)</span>
+                            <i class="ph-bold ph-seal-check text-emerald-600 text-xl"></i>
+                        </div>
+                        <p id="evalR2" class="text-3xl font-extrabold text-emerald-900 mt-2">-</p>
+                        <p class="text-xs text-emerald-700 mt-1">1.0 ga qancha yaqin bo'lsa, model shuncha aniq</p>
+                    </div>
+
+                    <div class="p-5 rounded-2xl bg-blue-50 border border-blue-200">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-blue-800 uppercase">MAE (O'rtacha absolyut xato)</span>
+                            <i class="ph-bold ph-ruler text-blue-600 text-xl"></i>
+                        </div>
+                        <p id="evalMAE" class="text-2xl font-extrabold text-blue-900 mt-2">-</p>
+                        <p class="text-xs text-blue-700 mt-1">Bashoratning o'rtacha og'ish miqdori</p>
+                    </div>
+
+                    <div class="p-5 rounded-2xl bg-purple-50 border border-purple-200">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-purple-800 uppercase">RMSE (Kvadratik xato ildizi)</span>
+                            <i class="ph-bold ph-chart-scatter text-purple-600 text-xl"></i>
+                        </div>
+                        <p id="evalRMSE" class="text-2xl font-extrabold text-purple-900 mt-2">-</p>
+                        <p class="text-xs text-purple-700 mt-1">Katta xatolarga sezgir aniqlik ko'rsatkichi</p>
+                    </div>
+                </div>
+
+                <!-- Grafiklar (2 ustunli) -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+                    <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/40">
+                        <h3 class="text-sm font-bold text-slate-800 mb-3">Haqiqiy vs Bashorat qilingan ish haqi (Test to'plami)</h3>
+                        <div class="relative h-72 w-full">
+                            <canvas id="actualVsPredChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/40">
+                        <h3 class="text-sm font-bold text-slate-800 mb-3">Belgilar muhimligi (Feature Importance %)</h3>
+                        <div class="relative h-72 w-full">
+                            <canvas id="featureImportanceChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 7. TUSHUNTIRISH (EXPLAINABLE AI)                          -->
+        <!-- ========================================================= -->
+        <section id="tab-explain" class="tab-section hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">7. Algoritm va Natijalar Tushuntirishi (Explainable AI)</h2>
+                    <p class="text-sm text-slate-500">Random Forest Regressor qanday qaror qabul qiladi va qaysi omillar ish haqiga eng kuchli ta'sir ko'rsatmoqda?</p>
+                </div>
+
+                <!-- Dinamik Xulosa -->
+                <div id="dynamicExplanationBox" class="p-5 rounded-2xl bg-bank-50 border border-bank-200 space-y-3">
+                    <h3 class="font-bold text-bank-900 text-base flex items-center gap-2">
+                        <i class="ph-bold ph-sparkle text-bank-600"></i> Joriy model tahlili xulosasi:
+                    </h3>
+                    <p id="dynamicExplanationText" class="text-sm text-bank-800 leading-relaxed">
+                        Modelni o'qitganingizdan so'ng, ushbu bo'limda har bir omilning (Lavozim, Tajriba, Ta'lim, Hudud) foizli ta'sir ulushi avtomatik hisoblanib, sodda tilda izohlab beriladi.
+                    </p>
+                </div>
+
+                <!-- Algoritm ishlash mexanizmi -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="p-5 rounded-2xl border border-slate-200 space-y-3">
+                        <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                            <i class="ph-bold ph-tree-structure text-emerald-600 text-xl"></i> Random Forest Regressor qanday ishlaydi?
+                        </h3>
+                        <p class="text-sm text-slate-600 leading-relaxed">
+                            <strong>Random Forest (Tasodifiy o'rmon)</strong> — bu ko'plab mustaqil <em>Qaror Daraxtlari (Decision Trees)</em> birlashmasidan tashkil topgan ansambl algoritmdir:
+                        </p>
+                        <ul class="text-sm text-slate-600 space-y-2 list-disc list-inside">
+                            <li><strong>Bootstrap tanlash:</strong> Har bir daraxt ma'lumotlarning tasodifiy qismidan alohida o'rganadi.</li>
+                            <li><strong>Qoidalar zanjiri:</strong> Daraxt "Lavozim Senior darajasidami?", "Tajriba 5 yildan ko'pmi?" kabi savollar orqali ma'lumotlarni guruhlarga ajratadi.</li>
+                            <li><strong>O'rtacha qiymat (Aggregating):</strong> Barcha daraxtlarning bashoratlari o'rtachasi olinadi, bu esa tasodifiy xatolarni keskin kamaytiradi.</li>
+                        </ul>
+                    </div>
+
+                    <div class="p-5 rounded-2xl border border-slate-200 space-y-3">
+                        <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                            <i class="ph-bold ph-scales text-bank-600 text-xl"></i> Omil va Iqtisodiy Mantiq
+                        </h3>
+                        <div class="space-y-2.5 text-sm text-slate-600">
+                            <div class="p-3 rounded-xl bg-slate-50">
+                                <span class="font-bold text-slate-800">1. Lavozim darajasi (Position):</span> Mas'uliyat va boshqaruv ko'lami oshishi (Junior &rarr; Manager) bazaviy tarif stavkasini sakrashsimon oshiradi.
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50">
+                                <span class="font-bold text-slate-800">2. Tajriba yili (Experience):</span> Har bir qo'shimcha amaliy staj yili xodimning unumdorligini aks ettirib, maoshga barqaror ustama qo'shadi.
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50">
+                                <span class="font-bold text-slate-800">3. Hudud va Ta'lim:</span> Toshkent shahridagi yuqori talab va yashash indeksi hamda Magistr/PhD ilmiy darajalari qo'shimcha koeffitsient beradi.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 8. HISOBOT VA EKSPORT                                     -->
+        <!-- ========================================================= -->
+        <section id="tab-report" class="tab-section hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">8. Bashorat va Test Natijalari Hisoboti</h2>
+                        <p class="text-sm text-slate-500">Test to'plamidagi natijalar va foydalanuvchi kiritgan bashoratlar ro'yxati.</p>
+                    </div>
+                    <button onclick="downloadReportCSV()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition flex items-center gap-2 self-start sm:self-auto">
+                        <i class="ph-bold ph-download-simple text-lg"></i> CSV formatida yuklab olish
+                    </button>
+                </div>
+
+                <!-- Hisobot Jadvali -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                        <thead class="bg-slate-100 text-slate-700 font-bold">
+                            <tr>
+                                <th class="px-4 py-3 text-left">Manba</th>
+                                <th class="px-4 py-3 text-left">Lavozim</th>
+                                <th class="px-4 py-3 text-left">Tajriba</th>
+                                <th class="px-4 py-3 text-left">Ta'lim</th>
+                                <th class="px-4 py-3 text-left">Hudud</th>
+                                <th class="px-4 py-3 text-right">Haqiqiy ish haqi</th>
+                                <th class="px-4 py-3 text-right">AI Bashorat</th>
+                                <th class="px-4 py-3 text-right">Farq / Xatolik</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportTableBody" class="divide-y divide-slate-100 bg-white text-slate-700">
+                            <tr>
+                                <td colspan="8" class="px-4 py-8 text-center text-slate-400">Hali model o'qitilmagan. Avval modelni o'qiting.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200 mt-10 text-center sm:text-left flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-500">
+        <p>© 2026 Bank va Iqtisodiyot Sohasi Uchun AI Tizimlari — 25-mavzu: Ish haqi miqdorini bashorat qilish.</p>
+        <p>Algoritm: Brauzer ichidagi Random Forest Regressor (CART Ensemble)</p>
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- JAVASCRIPT: HAQIQIY ML VA INTERAKTIV LOGIKA               -->
+    <!-- ========================================================= -->
+    <script>
+        // --- GLOBAL HOLAT (STATE) ---
+        const USD_RATE = 12850; // 1 USD = 12,850 UZS (simulyatsion kurs)
+        let currentCurrency = 'UZS';
+        let rawDataset = [];      // Birlamchi ob'ektlar massivi
+        let cleanedDataset = [];  // Bo'shliqlari to'ldirilgan massiv
+        let processedData = [];   // Kodlangan va masshtablangan ma'lumotlar
+        let prepStatus = { imputed: false, encoded: false, scaled: false };
+
+        let rfModel = null;       // O'qitilgan Random Forest modeli
+        let lrModel = null;       // O'qitilgan Linear Regression modeli
+        let evalMetrics = null;   // Test metrikalari
+        let testPredictions = []; // Test to'plami natijalari
+        let userPredictions = []; // Foydalanuvchi kiritgan bashoratlar
+
+        let chartActualPred = null;
+        let chartFeatImp = null;
+
+        // Kategorik xaritalar (Encoding uchun)
+        const POSITION_MAP = {
+            'Junior': 1,
+            'Analyst': 2,
+            'Middle': 3,
+            'Senior': 4,
+            'Lead': 5,
+            'Manager': 6
+        };
+        const EDUCATION_MAP = {
+            "O'rta maxsus": 1,
+            'Bakalavr': 2,
+            'Magistr': 3,
+            'PhD': 4
+        };
+        const REGIONS = ['Toshkent', 'Samarqand', 'Buxoro', "Farg'ona", 'Boshqa hududlar'];
+
+        // Scaling parametrlari
+        let scalingParams = {
+            posMin: 1, posMax: 6,
+            expMin: 0, expMax: 20,
+            eduMin: 1, eduMax: 4
+        };
+
+        // --- BILDIRISHNOMA (TOAST) FUNKSIYASI ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-rose-600 text-white border-rose-700',
+                warning: 'bg-amber-500 text-white border-amber-600',
+                info: 'bg-bank-800 text-white border-bank-900'
+            };
+            toast.className = `${colors[type] || colors.info} pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="text-white/80 hover:text-white font-bold">&times;</button>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // --- TABLARNI ALMASHTIRISH ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add('bg-bank-700', 'text-white', 'shadow-sm', 'font-semibold');
+                    btn.classList.remove('text-slate-600', 'hover:bg-slate-100', 'font-medium');
+                } else {
+                    btn.classList.remove('bg-bank-700', 'text-white', 'shadow-sm', 'font-semibold');
+                    btn.classList.add('text-slate-600', 'hover:bg-slate-100', 'font-medium');
+                }
+            });
+
+            if (tabId === 'eval' && evalMetrics) {
+                renderCharts();
+            }
+        }
+
+        // --- VALYUTA FORMATLASH ---
+        function formatSalary(amountUZS) {
+            if (amountUZS === null || amountUZS === undefined || isNaN(amountUZS)) return '<span class="text-rose-500 font-semibold">Bo\'sh (NaN)</span>';
+            if (currentCurrency === 'USD') {
+                const usd = amountUZS / USD_RATE;
+                return '$' + usd.toLocaleString('en-US', { maximumFractionDigits: 0 });
+            }
+            return Math.round(amountUZS).toLocaleString('uz-UZ') + " so'm";
+        }
+
+        function handleCurrencyChange() {
+            currentCurrency = document.getElementById('currencySelect').value;
+            updateDatasetStats();
+            renderRawTable();
+            if (evalMetrics) {
+                updateTrainAndEvalUI();
+                renderReportTable();
+            }
+        }
+
+        // --- 2. SINTETIK MA'LUMOTLAR GENERATSIYASI ---
+        function generateSyntheticDataset() {
+            const count = Math.min(Math.max(parseInt(document.getElementById('sampleSizeInput').value) || 180, 30), 1000);
+            const positions = Object.keys(POSITION_MAP);
+            const educations = Object.keys(EDUCATION_MAP);
+            rawDataset = [];
+
+            const baseSalaryMap = {
+                'Junior': 4500000,
+                'Analyst': 7500000,
+                'Middle': 9500000,
+                'Senior': 15500000,
+                'Lead': 21000000,
+                'Manager': 24000000
+            };
+
+            const eduBonusMap = {
+                "O'rta maxsus": -600000,
+                'Bakalavr': 0,
+                'Magistr': 1800000,
+                'PhD': 3800000
+            };
+
+            const regionMultMap = {
+                'Toshkent': 1.22,
+                'Samarqand': 0.96,
+                'Buxoro': 0.95,
+                "Farg'ona": 0.92,
+                'Boshqa hududlar': 0.88
+            };
+
+            for (let i = 0; i < count; i++) {
+                const pos = positions[Math.floor(Math.random() * positions.length)];
+                // Lavozimga mos tajriba yili
+                let exp = 0;
+                if (pos === 'Junior') exp = +(Math.random() * 2).toFixed(1);
+                else if (pos === 'Analyst') exp = +(1 + Math.random() * 5).toFixed(1);
+                else if (pos === 'Middle') exp = +(2 + Math.random() * 5).toFixed(1);
+                else if (pos === 'Senior') exp = +(4 + Math.random() * 8).toFixed(1);
+                else exp = +(5 + Math.random() * 12).toFixed(1);
+
+                const edu = educations[Math.floor(Math.random() * educations.length)];
+                const reg = REGIONS[Math.floor(Math.random() * REGIONS.length)];
+
+                // Iqtisodiy formula + tabiiy shovqin
+                let salary = (baseSalaryMap[pos] + exp * 1150000 + eduBonusMap[edu]) * regionMultMap[reg];
+                const noise = (Math.random() - 0.5) * 0.14 * salary; // ±7% bozor tebranishi
+                salary = Math.max(2500000, Math.round((salary + noise) / 50000) * 50000);
+
+                // Taxminan 4% yozuvlarda sun'iy bo'shliq (Missing value) qoldiramiz (Imputationni ko'rsatish uchun)
+                const injectMissing = Math.random() < 0.04;
+                rawDataset.push({
+                    Position: pos,
+                    Experience: injectMissing && Math.random() < 0.5 ? null : exp,
+                    Education: injectMissing && Math.random() >= 0.5 ? null : edu,
+                    Region: reg,
+                    Salary: salary
+                });
+            }
+
+            resetPrepAndModels();
+            updateDatasetStats();
+            renderRawTable();
+            showToast(`${count} ta sintetik mehnat bozori yozuvi yaratildi!`, 'success');
+        }
+
+        // CSV Yuklash
+        function handleCSVUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const text = e.target.result;
+                    const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+                    if (lines.length < 10) {
+                        showToast("CSV faylda kamida 10 ta qator bo'lishi kerak!", "error");
+                        return;
+                    }
+                    const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+                    const parsed = [];
+
+                    for (let i = 1; i < lines.length; i++) {
+                        const cols = lines[i].split(',').map(c => c.trim());
+                        if (cols.length < 5) continue;
+
+                        const posIdx = headers.findIndex(h => h.includes('pos') || h.includes('lavozim'));
+                        const expIdx = headers.findIndex(h => h.includes('exp') || h.includes('tajriba'));
+                        const eduIdx = headers.findIndex(h => h.includes('edu') || h.includes('talim') || h.includes("ta'lim"));
+                        const regIdx = headers.findIndex(h => h.includes('reg') || h.includes('hudud'));
+                        const salIdx = headers.findIndex(h => h.includes('sal') || h.includes('haqi') || h.includes('maosh'));
+
+                        const pVal = cols[posIdx >= 0 ? posIdx : 0] || null;
+                        const eVal = parseFloat(cols[expIdx >= 0 ? expIdx : 1]);
+                        const edVal = cols[eduIdx >= 0 ? eduIdx : 2] || null;
+                        const rVal = cols[regIdx >= 0 ? regIdx : 3] || 'Boshqa hududlar';
+                        let sVal = parseFloat(cols[salIdx >= 0 ? salIdx : 4]);
+
+                        // Agar kichik son (masalan USD da 1500) kiritilgan bo'lsa UZS ga normallashtiramiz
+                        if (!isNaN(sVal) && sVal > 0 && sVal < 50000) {
+                            sVal = sVal * USD_RATE;
+                        }
+
+                        parsed.push({
+                            Position: pVal,
+                            Experience: isNaN(eVal) ? null : eVal,
+                            Education: edVal,
+                            Region: rVal,
+                            Salary: isNaN(sVal) ? null : sVal
+                        });
+                    }
+
+                    if (parsed.length < 10) {
+                        showToast("Fayl formati mos kelmadi. Ustunlar: Position, Experience, Education, Region, Salary", "error");
+                        return;
+                    }
+
+                    rawDataset = parsed;
+                    resetPrepAndModels();
+                    updateDatasetStats();
+                    renderRawTable();
+                    showToast(`CSV fayldan ${parsed.length} ta yozuv muvaffaqiyatli yuklandi!`, "success");
+                } catch (err) {
+                    showToast("CSV faylni o'qishda xatolik yuz berdi.", "error");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function resetPrepAndModels() {
+            cleanedDataset = [];
+            processedData = [];
+            prepStatus = { imputed: false, encoded: false, scaled: false };
+            rfModel = null;
+            lrModel = null;
+            evalMetrics = null;
+            testPredictions = [];
+
+            ['badgeImpute', 'badgeEncode', 'badgeScale'].forEach(id => {
+                const el = document.getElementById(id);
+                el.textContent = 'Kutilmoqda';
+                el.className = 'text-xs font-semibold text-slate-400';
+            });
+            document.getElementById('trainingResultBox').classList.add('hidden');
+            document.getElementById('modelStatusDot').className = 'w-2 h-2 rounded-full bg-amber-500';
+            document.getElementById('modelStatusText').textContent = "Model o'qitilmagan";
+        }
+
+        function updateDatasetStats() {
+            document.getElementById('statTotalRows').textContent = rawDataset.length;
+            let missing = 0;
+            let sumSal = 0;
+            let validSalCount = 0;
+
+            rawDataset.forEach(row => {
+                if (!row.Position) missing++;
+                if (row.Experience === null || isNaN(row.Experience)) missing++;
+                if (!row.Education) missing++;
+                if (!row.Region) missing++;
+                if (row.Salary === null || isNaN(row.Salary)) missing++;
+                else {
+                    sumSal += row.Salary;
+                    validSalCount++;
+                }
+            });
+
+            document.getElementById('statMissingCount').textContent = missing;
+            document.getElementById('statAvgSalary').innerHTML = validSalCount > 0 ? formatSalary(sumSal / validSalCount) : '-';
+        }
+
+        function renderRawTable() {
+            const tbody = document.getElementById('rawDataTableBody');
+            const slice = rawDataset.slice(0, 15);
+            tbody.innerHTML = slice.map((r, idx) => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-2.5 text-slate-400 font-mono text-xs">${idx + 1}</td>
+                    <td class="px-4 py-2.5 font-semibold text-slate-800">${r.Position || '<span class="text-rose-500">Bo\'sh</span>'}</td>
+                    <td class="px-4 py-2.5">${r.Experience !== null ? r.Experience + ' yil' : '<span class="text-rose-500">Bo\'sh</span>'}</td>
+                    <td class="px-4 py-2.5">${r.Education || '<span class="text-rose-500">Bo\'sh</span>'}</td>
+                    <td class="px-4 py-2.5">${r.Region || '<span class="text-rose-500">Bo\'sh</span>'}</td>
+                    <td class="px-4 py-2.5 text-right font-bold text-emerald-700">${formatSalary(r.Salary)}</td>
+                </tr>
+            `).join('');
+            document.getElementById('tableShowingInfo').textContent = `Jami ${rawDataset.length} tadan dastlabki ${slice.length} ta yozuv ko'rsatilmoqda`;
+        }
+
+        // --- 3. MA'LUMOTLARNI TAYYORLASH (PREPROCESSING) ---
+        function getMode(arr) {
+            const freq = {};
+            let maxCount = 0, mode = arr[0];
+            arr.forEach(v => {
+                if (!v) return;
+                freq[v] = (freq[v] || 0) + 1;
+                if (freq[v] > maxCount) { maxCount = freq[v]; mode = v; }
+            });
+            return mode;
+        }
+
+        function getMedian(arr) {
+            const nums = arr.filter(v => v !== null && !isNaN(v)).sort((a, b) => a - b);
+            if (!nums.length) return 0;
+            const mid = Math.floor(nums.length / 2);
+            return nums.length % 2 !== 0 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
+        }
+
+        function runImputation() {
+            if (!rawDataset.length) {
+                generateSyntheticDataset();
+            }
+            const medExp = getMedian(rawDataset.map(r => r.Experience));
+            const medSal = getMedian(rawDataset.map(r => r.Salary));
+            const modePos = getMode(rawDataset.map(r => r.Position)) || 'Middle';
+            const modeEdu = getMode(rawDataset.map(r => r.Education)) || 'Bakalavr';
+            const modeReg = getMode(rawDataset.map(r => r.Region)) || 'Toshkent';
+
+            cleanedDataset = rawDataset.map(r => ({
+                Position: r.Position || modePos,
+                Experience: (r.Experience === null || isNaN(r.Experience)) ? medExp : r.Experience,
+                Education: r.Education || modeEdu,
+                Region: r.Region || modeReg,
+                Salary: (r.Salary === null || isNaN(r.Salary)) ? medSal : r.Salary
+            }));
+
+            prepStatus.imputed = true;
+            const badge = document.getElementById('badgeImpute');
+            badge.textContent = 'Bajarildi ✓';
+            badge.className = 'text-xs font-bold text-emerald-600';
+            renderProcessedPreview();
+            showToast("Bo'sh qiymatlar mediana va moda bilan to'ldirildi!", "success");
+        }
+
+        function runEncoding() {
+            if (!prepStatus.imputed) runImputation();
+
+            processedData = cleanedDataset.map(r => {
+                const posCode = POSITION_MAP[r.Position] || 3;
+                const eduCode = EDUCATION_MAP[r.Education] || 2;
+                // One-Hot Hudud (Toshkent asosiy ko'rsatkich sifatida + hudud vektorlari)
+                const isToshkent = r.Region === 'Toshkent' ? 1 : 0;
+                const isSamarqand = r.Region === 'Samarqand' ? 1 : 0;
+                const isBuxoro = r.Region === 'Buxoro' ? 1 : 0;
+                const isFargona = r.Region === "Farg'ona" ? 1 : 0;
+
+                return {
+                    raw: r,
+                    features: [posCode, r.Experience, eduCode, isToshkent, isSamarqand, isBuxoro, isFargona],
+                    target: r.Salary
+                };
+            });
+
+            prepStatus.encoded = true;
+            const badge = document.getElementById('badgeEncode');
+            badge.textContent = 'Bajarildi ✓';
+            badge.className = 'text-xs font-bold text-emerald-600';
+            renderProcessedPreview();
+            showToast("Kategorik ustunlar raqamli kodlarga o'tkazildi!", "success");
+        }
+
+        function runScaling() {
+            if (!prepStatus.encoded) runEncoding();
+
+            const exps = processedData.map(d => d.features[1]);
+            scalingParams.expMin = Math.min(...exps);
+            scalingParams.expMax = Math.max(...exps) || 1;
+
+            processedData = processedData.map(d => {
+                const f = [...d.features];
+                f[0] = (f[0] - scalingParams.posMin) / (scalingParams.posMax - scalingParams.posMin);
+                f[1] = (f[1] - scalingParams.expMin) / (scalingParams.expMax - scalingParams.expMin || 1);
+                f[2] = (f[2] - scalingParams.eduMin) / (scalingParams.eduMax - scalingParams.eduMin);
+                return { ...d, features: f };
+            });
+
+            prepStatus.scaled = true;
+            const badge = document.getElementById('badgeScale');
+            badge.textContent = 'Bajarildi ✓';
+            badge.className = 'text-xs font-bold text-emerald-600';
+            renderProcessedPreview();
+            showToast("Sonli belgilar [0, 1] oralig'ida masshtablandi!", "success");
+        }
+
+        function runAllPreprocessing() {
+            runImputation();
+            runEncoding();
+            runScaling();
+        }
+
+        function renderProcessedPreview() {
+            const thead = document.getElementById('processedTableHead');
+            const tbody = document.getElementById('processedTableBody');
+
+            if (prepStatus.encoded) {
+                thead.innerHTML = `
+                    <tr>
+                        <th class="px-3 py-2 text-left">Lavozim (Code)</th>
+                        <th class="px-3 py-2 text-left">Tajriba</th>
+                        <th class="px-3 py-2 text-left">Ta'lim (Code)</th>
+                        <th class="px-3 py-2 text-left">Toshkent</th>
+                        <th class="px-3 py-2 text-left">Samarqand</th>
+                        <th class="px-3 py-2 text-left">Buxoro</th>
+                        <th class="px-3 py-2 text-left">Farg'ona</th>
+                        <th class="px-3 py-2 text-right">Target (UZS)</th>
+                    </tr>
+                `;
+                tbody.innerHTML = processedData.slice(0, 6).map(d => `
+                    <tr>
+                        <td class="px-3 py-2 font-mono">${d.features[0].toFixed(2)}</td>
+                        <td class="px-3 py-2 font-mono">${d.features[1].toFixed(2)}</td>
+                        <td class="px-3 py-2 font-mono">${d.features[2].toFixed(2)}</td>
+                        <td class="px-3 py-2 font-mono">${d.features[3]}</td>
+                        <td class="px-3 py-2 font-mono">${d.features[4]}</td>
+                        <td class="px-3 py-2 font-mono">${d.features[5]}</td>
+                        <td class="px-3 py-2 font-mono">${d.features[6]}</td>
+                        <td class="px-3 py-2 text-right font-bold text-emerald-700">${Math.round(d.target).toLocaleString()}</td>
+                    </tr>
+                `).join('');
+            } else if (prepStatus.imputed) {
+                thead.innerHTML = `<tr><th class="px-3 py-2 text-left">Lavozim</th><th class="px-3 py-2 text-left">Tajriba</th><th class="px-3 py-2 text-left">Ta'lim</th><th class="px-3 py-2 text-left">Hudud</th></tr>`;
+                tbody.innerHTML = cleanedDataset.slice(0, 5).map(r => `
+                    <tr><td class="px-3 py-2">${r.Position}</td><td class="px-3 py-2">${r.Experience}</td><td class="px-3 py-2">${r.Education}</td><td class="px-3 py-2">${r.Region}</td></tr>
+                `).join('');
+            }
+        }
+
+        // --- 4. HAQIQIY RANDOM FOREST REGRESSOR VA LINEAR REGRESSION (JS) ---
+        class DecisionTreeRegressor {
+            constructor(maxDepth = 6, minSamplesSplit = 3, maxFeatures = 4) {
+                this.maxDepth = maxDepth;
+                this.minSamplesSplit = minSamplesSplit;
+                this.maxFeatures = maxFeatures;
+                this.root = null;
+                this.featureGain = {};
+            }
+
+            fit(X, y) {
+                this.featureGain = {};
+                this.root = this._buildTree(X, y, 0);
+            }
+
+            _mse(y) {
+                if (y.length === 0) return 0;
+                const mean = y.reduce((a, b) => a + b, 0) / y.length;
+                let sum = 0;
+                for (let i = 0; i < y.length; i++) {
+                    const diff = y[i] - mean;
+                    sum += diff * diff;
+                }
+                return sum / y.length;
+            }
+
+            _buildTree(X, y, depth) {
+                const nSamples = X.length;
+                const nFeatures = X[0].length;
+                const meanVal = y.reduce((a, b) => a + b, 0) / nSamples;
+
+                if (depth >= this.maxDepth || nSamples < this.minSamplesSplit) {
+                    return { isLeaf: true, value: meanVal };
+                }
+
+                const parentMSE = this._mse(y);
+                let bestGain = 0;
+                let bestSplit = null;
+
+                // Tasodifiy xususiyatlar qism-to'plamini tanlash (Random Forest xususiyati)
+                const featureIndices = Array.from({ length: nFeatures }, (_, i) => i)
+                    .sort(() => Math.random() - 0.5)
+                    .slice(0, Math.min(this.maxFeatures, nFeatures));
+
+                for (const fIdx of featureIndices) {
+                    const values = [...new Set(X.map(row => row[fIdx]))].sort((a, b) => a - b);
+                    for (let i = 0; i < values.length - 1; i++) {
+                        const threshold = (values[i] + values[i + 1]) / 2;
+                        const leftX = [], leftY = [], rightX = [], rightY = [];
+
+                        for (let r = 0; r < nSamples; r++) {
+                            if (X[r][fIdx] <= threshold) {
+                                leftX.push(X[r]);
+                                leftY.push(y[r]);
+                            } else {
+                                rightX.push(X[r]);
+                                rightY.push(y[r]);
+                            }
+                        }
+
+                        if (leftY.length === 0 || rightY.length === 0) continue;
+
+                        const childMSE = (leftY.length / nSamples) * this._mse(leftY) +
+                                         (rightY.length / nSamples) * this._mse(rightY);
+                        const gain = parentMSE - childMSE;
+
+                        if (gain > bestGain) {
+                            bestGain = gain;
+                            bestSplit = { fIdx, threshold, leftX, leftY, rightX, rightY };
+                        }
+                    }
+                }
+
+                if (!bestSplit || bestGain <= 1e-6) {
+                    return { isLeaf: true, value: meanVal };
+                }
+
+                // Feature Importance uchun MSE kamayishini yig'ish
+                this.featureGain[bestSplit.fIdx] = (this.featureGain[bestSplit.fIdx] || 0) + bestGain * nSamples;
+
+                return {
+                    isLeaf: false,
+                    fIdx: bestSplit.fIdx,
+                    threshold: bestSplit.threshold,
+                    left: this._buildTree(bestSplit.leftX, bestSplit.leftY, depth + 1),
+                    right: this._buildTree(bestSplit.rightX, bestSplit.rightY, depth + 1)
+                };
+            }
+
+            predictRow(row, node = this.root) {
+                if (node.isLeaf) return node.value;
+                if (row[node.fIdx] <= node.threshold) {
+                    return this.predictRow(row, node.left);
+                }
+                return this.predictRow(row, node.right);
+            }
+        }
+
+        class RandomForestRegressor {
+            constructor(nEstimators = 25, maxDepth = 6) {
+                this.nEstimators = nEstimators;
+                this.maxDepth = maxDepth;
+                this.trees = [];
+                this.importances = [];
+            }
+
+            fit(X, y) {
+                this.trees = [];
+                const nSamples = X.length;
+                const nFeatures = X[0].length;
+                const totalGain = new Array(nFeatures).fill(0);
+
+                for (let t = 0; t < this.nEstimators; t++) {
+                    // Bootstrap sampling (qaytarish bilan tanlash)
+                    const bootX = [], bootY = [];
+                    for (let i = 0; i < nSamples; i++) {
+                        const idx = Math.floor(Math.random() * nSamples);
+                        bootX.push(X[idx]);
+                        bootY.push(y[idx]);
+                    }
+
+                    const tree = new DecisionTreeRegressor(this.maxDepth, 3, Math.max(3, Math.ceil(nFeatures * 0.75)));
+                    tree.fit(bootX, bootY);
+                    this.trees.push(tree);
+
+                    for (const [fIdx, gain] of Object.entries(tree.featureGain)) {
+                        totalGain[parseInt(fIdx)] += gain;
+                    }
+                }
+
+                // Belgilar muhimligini 4 asosiy guruhga birlashtirish: Lavozim, Tajriba, Ta'lim, Hudud
+                const grouped = [
+                    totalGain[0], // Lavozim
+                    totalGain[1], // Tajriba
+                    totalGain[2], // Ta'lim
+                    totalGain[3] + totalGain[4] + totalGain[5] + totalGain[6] // Hudud
+                ];
+                const sumG = grouped.reduce((a, b) => a + b, 0) || 1;
+                this.importances = grouped.map(g => +((g / sumG) * 100).toFixed(1));
+            }
+
+            predict(X) {
+                return X.map(row => {
+                    let sum = 0;
+                    for (const tree of this.trees) {
+                        sum += tree.predictRow(row);
+                    }
+                    return sum / this.trees.length;
+                });
+            }
+        }
+
+        // Gradient Descent asosidagi ko'p o'zgaruvchili Linear Regression (taqqoslash uchun)
+        class LinearRegression {
+            constructor(lr = 0.15, epochs = 800) {
+                this.lr = lr;
+                this.epochs = epochs;
+                this.weights = [];
+                this.bias = 0;
+            }
+
+            fit(X, y) {
+                const nSamples = X.length;
+                const nFeatures = X[0].length;
+                const yScale = 10000000;
+                const yNorm = y.map(v => v / yScale);
+
+                this.weights = new Array(nFeatures).fill(0);
+                this.bias = 0;
+
+                for (let ep = 0; ep < this.epochs; ep++) {
+                    const dw = new Array(nFeatures).fill(0);
+                    let db = 0;
+
+                    for (let i = 0; i < nSamples; i++) {
+                        let pred = this.bias;
+                        for (let j = 0; j < nFeatures; j++) pred += this.weights[j] * X[i][j];
+                        const err = pred - yNorm[i];
+                        db += err;
+                        for (let j = 0; j < nFeatures; j++) dw[j] += err * X[i][j];
+                    }
+
+                    this.bias -= (this.lr * db) / nSamples;
+                    for (let j = 0; j < nFeatures; j++) {
+                        this.weights[j] -= (this.lr * dw[j]) / nSamples;
+                    }
+                }
+                this.yScale = yScale;
+            }
+
+            predict(X) {
+                return X.map(row => {
+                    let pred = this.bias;
+                    for (let j = 0; j < row.length; j++) pred += this.weights[j] * row[j];
+                    return Math.max(1500000, pred * this.yScale);
+                });
+            }
+        }
+
+        // Metrikalar hisoblash
+        function calculateMetrics(yTrue, yPred) {
+            const n = yTrue.length;
+            let sumAbs = 0, sumSq = 0, sumTot = 0;
+            const meanTrue = yTrue.reduce((a, b) => a + b, 0) / n;
+
+            for (let i = 0; i < n; i++) {
+                const err = yTrue[i] - yPred[i];
+                sumAbs += Math.abs(err);
+                sumSq += err * err;
+                sumTot += Math.pow(yTrue[i] - meanTrue, 2);
+            }
+
+            const mae = sumAbs / n;
+            const rmse = Math.sqrt(sumSq / n);
+            const r2 = sumTot > 0 ? Math.max(0, 1 - (sumSq / sumTot)) : 0;
+            return { mae, rmse, r2 };
+        }
+
+        // Modelni o'qitish tugmasi
+        function trainModels() {
+            if (!prepStatus.scaled) {
+                runAllPreprocessing();
+            }
+
+            const t0 = performance.now();
+            const nTrees = Math.min(Math.max(parseInt(document.getElementById('rfTreesInput').value) || 25, 5), 80);
+            const maxDepth = Math.min(Math.max(parseInt(document.getElementById('rfDepthInput').value) || 6, 2), 12);
+            const trainRatio = parseFloat(document.getElementById('trainSplitSelect').value) || 0.8;
+
+            // Ma'lumotlarni aralashtirish (Shuffle)
+            const shuffled = [...processedData].sort(() => Math.random() - 0.5);
+            const splitIdx = Math.floor(shuffled.length * trainRatio);
+
+            const trainSet = shuffled.slice(0, splitIdx);
+            const testSet = shuffled.slice(splitIdx);
+
+            const X_train = trainSet.map(d => d.features);
+            const y_train = trainSet.map(d => d.target);
+            const X_test = testSet.map(d => d.features);
+            const y_test = testSet.map(d => d.target);
+
+            // 1. Random Forest Regressor o'qitish
+            rfModel = new RandomForestRegressor(nTrees, maxDepth);
+            rfModel.fit(X_train, y_train);
+            const rfPreds = rfModel.predict(X_test);
+            const rfMetrics = calculateMetrics(y_test, rfPreds);
+
+            // 2. Linear Regression o'qitish
+            lrModel = new LinearRegression(0.18, 900);
+            lrModel.fit(X_train, y_train);
+            const lrPreds = lrModel.predict(X_test);
+            const lrMetrics = calculateMetrics(y_test, lrPreds);
+
+            const elapsed = Math.round(performance.now() - t0);
+            evalMetrics = { rf: rfMetrics, lr: lrMetrics, trainCount: trainSet.length, testCount: testSet.length, elapsed };
+
+            testPredictions = testSet.map((item, idx) => ({
+                source: 'Test to\'plami',
+                raw: item.raw,
+                actual: y_test[idx],
+                predicted: rfPreds[idx]
+            }));
+
+            // Status va UI yangilash
+            document.getElementById('modelStatusDot').className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+            document.getElementById('modelStatusText').textContent = `Model tayyor (R² = ${(rfMetrics.r2 * 100).toFixed(1)}%)`;
+
+            updateTrainAndEvalUI();
+            updateExplanationSection();
+            renderReportTable();
+            showToast(`Random Forest (${nTrees} daraxt) ${elapsed} ms ichida muvaffaqiyatli o'qitildi!`, "success");
+        }
+
+        function updateTrainAndEvalUI() {
+            if (!evalMetrics) return;
+            document.getElementById('trainingResultBox').classList.remove('hidden');
+            document.getElementById('trainSummaryText').textContent =
+                `Train: ${evalMetrics.trainCount} ta | Test: ${evalMetrics.testCount} ta | Hisoblash vaqti: ${evalMetrics.elapsed} ms`;
+
+            document.getElementById('rfR2Display').textContent = (evalMetrics.rf.r2 * 100).toFixed(1) + '%';
+            document.getElementById('rfMaeDisplay').textContent = formatSalary(evalMetrics.rf.mae);
+            document.getElementById('rfRmseDisplay').textContent = formatSalary(evalMetrics.rf.rmse);
+
+            document.getElementById('lrR2Display').textContent = (evalMetrics.lr.r2 * 100).toFixed(1) + '%';
+            document.getElementById('lrMaeDisplay').textContent = formatSalary(evalMetrics.lr.mae);
+            document.getElementById('lrRmseDisplay').textContent = formatSalary(evalMetrics.lr.rmse);
+
+            document.getElementById('evalR2').textContent = evalMetrics.rf.r2.toFixed(3) + ` (${(evalMetrics.rf.r2 * 100).toFixed(1)}%)`;
+            document.getElementById('evalMAE').textContent = formatSalary(evalMetrics.rf.mae);
+            document.getElementById('evalRMSE').textContent = formatSalary(evalMetrics.rf.rmse);
+        }
+
+        // --- 5. BASHORAT FORMASI VA VALIDATSIYA ---
+        function encodeSingleInput(pos, exp, edu, reg) {
+            let posF = POSITION_MAP[pos] || 3;
+            let expF = exp;
+            let eduF = EDUCATION_MAP[edu] || 2;
+
+            if (prepStatus.scaled) {
+                posF = (posF - scalingParams.posMin) / (scalingParams.posMax - scalingParams.posMin);
+                expF = (expF - scalingParams.expMin) / (scalingParams.expMax - scalingParams.expMin || 1);
+                eduF = (eduF - scalingParams.eduMin) / (scalingParams.eduMax - scalingParams.eduMin);
+            }
+
+            return [
+                posF,
+                expF,
+                eduF,
+                reg === 'Toshkent' ? 1 : 0,
+                reg === 'Samarqand' ? 1 : 0,
+                reg === 'Buxoro' ? 1 : 0,
+                reg === "Farg'ona" ? 1 : 0
+            ];
+        }
+
+        function handlePredictSubmit(e) {
+            e.preventDefault();
+            const pos = document.getElementById('predPosition').value;
+            const expInput = document.getElementById('predExperience');
+            const exp = parseFloat(expInput.value);
+            const edu = document.getElementById('predEducation').value;
+            const reg = document.getElementById('predRegion').value;
+            const errEl = document.getElementById('expErrorMsg');
+
+            // Validatsiya
+            if (isNaN(exp) || exp < 0 || exp > 40) {
+                errEl.classList.remove('hidden');
+                expInput.classList.add('border-rose-500');
+                showToast("Iltimos, ish tajribasini 0 dan 40 yilgacha to'g'ri kiriting!", "error");
+                return;
+            }
+            errEl.classList.add('hidden');
+            expInput.classList.remove('border-rose-500');
+
+            if (!rfModel) {
+                showToast("Model hali o'qitilmagan edi — avtomatik o'qitilmoqda...", "info");
+                trainModels();
+            }
+
+            const vector = encodeSingleInput(pos, exp, edu, reg);
+            const rfPredUZS = rfModel.predict([vector])[0];
+            const lrPredUZS = lrModel.predict([vector])[0];
+
+            // Asosiy va ikkilamchi valyutada ko'rsatish
+            document.getElementById('predictedSalaryMain').textContent = formatSalary(rfPredUZS);
+            const altText = currentCurrency === 'UZS'
+                ? `Taxminan $${Math.round(rfPredUZS / USD_RATE).toLocaleString()} (USD ekvivalentida)`
+                : `Taxminan ${Math.round(rfPredUZS).toLocaleString('uz-UZ')} so'm`;
+            document.getElementById('predictedSalarySecondary').textContent = altText;
+
+            const mae = evalMetrics ? evalMetrics.rf.mae : rfPredUZS * 0.08;
+            const lowBound = Math.max(2000000, rfPredUZS - mae);
+            const highBound = rfPredUZS + mae;
+            document.getElementById('predictedRange').textContent = `${formatSalary(lowBound)} — ${formatSalary(highBound)}`;
+            document.getElementById('predictedLrCompare').textContent = formatSalary(lrPredUZS);
+
+            // Bozor o'rtachasiga nisbatan farq
+            const avgMarket = cleanedDataset.reduce((a, b) => a + b.Salary, 0) / cleanedDataset.length;
+            const diffPct = ((rfPredUZS - avgMarket) / avgMarket) * 100;
+            const diffEl = document.getElementById('predictedMarketDiff');
+            diffEl.textContent = (diffPct >= 0 ? '+' : '') + diffPct.toFixed(1) + '%';
+            diffEl.className = diffPct >= 0 ? 'font-bold text-emerald-400' : 'font-bold text-amber-300';
+
+            // Foydalanuvchi bashoratini hisobotga qo'shish
+            userPredictions.unshift({
+                source: 'Foydalanuvchi so\'rovi',
+                raw: { Position: pos, Experience: exp, Education: edu, Region: reg },
+                actual: null,
+                predicted: rfPredUZS
+            });
+            renderReportTable();
+            showToast("Ish haqi muvaffaqiyatli bashorat qilindi!", "success");
+        }
+
+        // --- 6. GRAFIKLAR (CHART.JS) ---
+        function renderCharts() {
+            if (!testPredictions.length || !rfModel) return;
+
+            const ctx1 = document.getElementById('actualVsPredChart').getContext('2d');
+            if (chartActualPred) chartActualPred.destroy();
+
+            const sampleSlice = testPredictions.slice(0, 20);
+            const div = currentCurrency === 'USD' ? USD_RATE : 1000000;
+            const unitLabel = currentCurrency === 'USD' ? 'USD ($)' : 'Million so\'m';
+
+            chartActualPred = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: sampleSlice.map((_, i) => `#${i + 1}`),
+                    datasets: [
+                        {
+                            label: `Haqiqiy ish haqi (${unitLabel})`,
+                            data: sampleSlice.map(d => +(d.actual / div).toFixed(2)),
+                            borderColor: '#0369a1',
+                            backgroundColor: 'rgba(3, 105, 161, 0.1)',
+                            borderWidth: 2.5,
+                            tension: 0.3,
+                            pointRadius: 4
+                        },
+                        {
+                            label: `AI Bashorat (${unitLabel})`,
+                            data: sampleSlice.map(d => +(d.predicted / div).toFixed(2)),
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                            borderWidth: 2.5,
+                            borderDash: [5, 4],
+                            tension: 0.3,
+                            pointRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { family: 'Inter', size: 11 } } }
+                    },
+                    scales: {
+                        y: { beginAtZero: false, title: { display: true, text: unitLabel } }
+                    }
+                }
+            });
+
+            const ctx2 = document.getElementById('featureImportanceChart').getContext('2d');
+            if (chartFeatImp) chartFeatImp.destroy();
+
+            chartFeatImp = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: ['Lavozim (Position)', 'Tajriba yili (Experience)', "Ta'lim (Education)", 'Hudud (Region)'],
+                    datasets: [{
+                        label: 'Ta\'sir ulushi (%)',
+                        data: rfModel.importances,
+                        backgroundColor: ['#0369a1', '#10b981', '#8b5cf6', '#f59e0b'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: { beginAtZero: true, max: 100, title: { display: true, text: 'Muhimlik darajasi (%)' } }
+                    }
+                }
+            });
+        }
+
+        // --- 7. TUSHUNTIRISH BO'LIMINI YANGILASH ---
+        function updateExplanationSection() {
+            if (!rfModel) return;
+            const names = ['Lavozim darajasi', 'Ish tajribasi (yil)', "Ta'lim darajasi", 'Hududiy joylashuv'];
+            const imps = rfModel.importances;
+            const pairs = names.map((n, i) => ({ name: n, val: imps[i] })).sort((a, b) => b.val - a.val);
+
+            document.getElementById('dynamicExplanationText').innerHTML = `
+                O'qitilgan <strong>Random Forest Regressor</strong> (${rfModel.nEstimators} ta qaror daraxti) natijalariga ko'ra, ish haqi miqdorini shakllantirishda eng katta ulush
+                <strong>${pairs[0].name} (${pairs[0].val}%)</strong> hamda <strong>${pairs[1].name} (${pairs[1].val}%)</strong> omillariga to'g'ri kelmoqda.
+                Keyingi o'rinlarda <strong>${pairs[2].name} (${pairs[2].val}%)</strong> va <strong>${pairs[3].name} (${pairs[3].val}%)</strong> turadi.
+                Model test to'plamida <strong>${(evalMetrics.rf.r2 * 100).toFixed(1)}%</strong> aniqlik (R²) ko'rsatdi, bu esa oddiy chiziqli regressiyaga (${(evalMetrics.lr.r2 * 100).toFixed(1)}%) nisbatan murakkab bozor bog'liqliklarini yaxshiroq ilg'ab olganini tasdiqlaydi.
+            `;
+        }
+
+        // --- 8. HISOBOT VA CSV EKSPORT ---
+        function renderReportTable() {
+            const tbody = document.getElementById('reportTableBody');
+            const combined = [...userPredictions, ...testPredictions];
+
+            if (!combined.length) return;
+
+            tbody.innerHTML = combined.map(item => {
+                const isUser = item.actual === null;
+                const diffStr = isUser
+                    ? '<span class="text-bank-600 font-semibold">Yangi bashorat</span>'
+                    : formatSalary(Math.abs(item.actual - item.predicted));
+
+                return `
+                    <tr class="${isUser ? 'bg-bank-50/50' : 'hover:bg-slate-50'}">
+                        <td class="px-4 py-2.5 font-semibold text-xs ${isUser ? 'text-bank-700' : 'text-slate-500'}">${item.source}</td>
+                        <td class="px-4 py-2.5 font-bold text-slate-800">${item.raw.Position}</td>
+                        <td class="px-4 py-2.5">${item.raw.Experience} yil</td>
+                        <td class="px-4 py-2.5">${item.raw.Education}</td>
+                        <td class="px-4 py-2.5">${item.raw.Region}</td>
+                        <td class="px-4 py-2.5 text-right">${isUser ? '-' : formatSalary(item.actual)}</td>
+                        <td class="px-4 py-2.5 text-right font-bold text-emerald-700">${formatSalary(item.predicted)}</td>
+                        <td class="px-4 py-2.5 text-right text-xs">${diffStr}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function downloadReportCSV() {
+            const combined = [...userPredictions, ...testPredictions];
+            if (!combined.length) {
+                showToast("Yuklab olish uchun avval modelni o'qiting!", "warning");
+                return;
+            }
+
+            let csv = "Manba,Lavozim,Tajriba_Yil,Talim,Hudud,Haqiqiy_Ish_Haqi_UZS,Bashorat_Ish_Haqi_UZS,Bashorat_USD\n";
+            combined.forEach(item => {
+                const act = item.actual !== null ? Math.round(item.actual) : '';
+                const predUZS = Math.round(item.predicted);
+                const predUSD = Math.round(item.predicted / USD_RATE);
+                csv += `"${item.source}","${item.raw.Position}",${item.raw.Experience},"${item.raw.Education}","${item.raw.Region}",${act},${predUZS},${predUSD}\n`;
+            });
+
+            const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', 'Ish_Haqi_Bashorati_Hisobot.csv');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast("Hisobot CSV fayli muvaffaqiyatli yuklab olindi!", "success");
+        }
+
+        // Tezkor Demo (1 klik bilan barcha bosqichlarni bajarish)
+        function quickDemoRun() {
+            generateSyntheticDataset();
+            runAllPreprocessing();
+            trainModels();
+            switchTab('predict');
+            document.getElementById('predictionForm').dispatchEvent(new Event('submit'));
+        }
+
+        // Sahifa yuklanganda boshlang'ich sintetik ma'lumotlarni yaratish
+        window.onload = function() {
+            generateSyntheticDataset();
+        };
+    </script>
+</body>
+</html>
